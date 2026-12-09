@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-import { useSubmissionOptions, WATCH_FORMAT_OPTIONS } from "@/utils/FilmSubmission.utils";
+import { WATCH_FORMAT_OPTIONS } from "@/utils/FilmSubmission.utils";
+import { useSubmissionOptions } from "@/utils/useSubmissionOptions";
 import { sendConfirmationEmails } from "@/lib/email/send-confirmation-emails";
 import { FIELD_KEYS } from "@/lib/email/field-keys";
 import { MultiSelectDropdown } from "@/components/ui/multi-select-dropdown";

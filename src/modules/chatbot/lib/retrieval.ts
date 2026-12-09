@@ -52,6 +52,15 @@ const SYNONYMS: Record<string, string[]> = {
   mentor: ["mentorship", "coach"],
   course: ["workshop", "masterclass", "training", "program"],
   workshop: ["masterclass", "course"],
+  event: ["masterclass", "workshop"],
+  won: ["winner", "win"],
+  win: ["winner", "won"],
+  winning: ["winner", "won"],
+  winner: ["won"],
+  nominee: ["nomination", "nominated"],
+  nominated: ["nomination", "nominee"],
+  nomination: ["nominee", "nominated"],
+  nominate: ["nomination", "nominee", "nominated"],
 };
 
 /** Very small stemmer: "screenings" -> "screening", "mentors" -> "mentor", "applied" -> "appli". */

@@ -222,7 +222,7 @@ export async function POST(request: Request) {
 			prompt: system,
 			retrieved,
 			programme,
-		} = await buildSystemPrompt(messages));
+		} = await buildSystemPrompt(messages, page));
 	} catch (error) {
 		console.error("Chatbot prompt failed:", error);
 		return fail(
@@ -256,11 +256,20 @@ export async function POST(request: Request) {
 	const limit = checkLimit(visitor);
 	if (!limit.ok) {
 		log({ ...base, source: "limited", reason: limit.reason });
+		if (limit.reason === "visitor") {
+			const minutes = Math.max(1, Math.ceil((limit.retryAfterMs ?? 60_000) / 60_000));
+			return Response.json(
+				{
+					error: `You've asked a lot of questions in a short time. Please try again in ${
+						minutes === 1 ? "about a minute" : `about ${minutes} minutes`
+					}.`,
+				},
+				{ status: 429, headers: { "Retry-After": String(minutes * 60) } },
+			);
+		}
 		return fail(
 			429,
-			limit.reason === "visitor"
-				? "You've asked a lot of questions in a short time. Please wait a few minutes and try again."
-				: "The assistant has reached its limit for today. Please use the contact page and the team will help.",
+			"The assistant has reached its limit for today. Please use the contact page and the team will help.",
 		);
 	}
 

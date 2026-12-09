@@ -19,7 +19,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 import {
   buildFilmSchema,
-  useSubmissionOptions,
   BLANK_PERSON,
   BLANK_PROMO_CLIP,
   BLANK_NOMINATION,
@@ -35,6 +34,7 @@ import {
   type FilmValues,
   type PersonEntry,
 } from "@/utils/FilmSubmission.utils";
+import { useSubmissionOptions } from "@/utils/useSubmissionOptions";
 import { sendConfirmationEmails } from "@/lib/email/send-confirmation-emails";
 import { FIELD_KEYS } from "@/lib/email/field-keys";
 import { MultiSelectDropdown } from "@/components/ui/multi-select-dropdown";

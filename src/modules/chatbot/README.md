@@ -77,6 +77,7 @@ because Next.js needs them there:
 src/modules/chatbot/
   README.md             this guide
   check.mjs             automatic end-to-end checks (section 6)
+  check-links.mjs       checks every page the bot may link to still exists (section 6)
   ui/
     chat-widget.tsx     the chat button and panel (runs in the browser)
   server/
@@ -154,6 +155,29 @@ Where the content comes from:
 | IFFA Global festivals                | `src/modules/iffa-global/lib/festival-data.ts`  | Automatically                            |
 | Talent Lab                           | `src/modules/talent-lab/data/*.ts`              | Automatically                            |
 | Festival programme (sessions, films) | cms-hub API, through `fetchFestivalsPageData()` | Within 10 minutes of a change in the CMS |
+| Award winners and nominations (2022 to this year) | cms-hub API, the same calls as the `/events/<year>/...` pages | Within 10 minutes |
+| Talent Lab events, opportunities, mentors | cms-hub API, through `talent-lab-api.ts` (falls back to the built-in files like the pages do) | Within 10 minutes |
+| Film submission form: steps, required fields and their rules | The form's own validation, `buildFilmSchema()` in `src/utils/FilmSubmission.utils.ts` (`lib/submission-guide.ts`) | With the next deploy of a form change; nothing to update in the bot |
+| Film submission form: open award categories (also per screen format), screen formats, genres, languages | cms-hub API, the same calls the form makes | Within 10 minutes of a change in the CMS |
+
+**The submission form.** The bot helps filmmakers fill in `/submit-film`
+(what each step asks, what's required, which awards their format can enter).
+It doesn't keep a copy of the form's rules: `lib/submission-guide.ts` gives the
+form's validation an empty form and lists what it rejects, in the form's own
+words, so a developer who changes a rule changes the bot's answer too. Only the
+step names and field labels are written by hand there (`FIELDS`); a new field
+still reaches the bot under its code name, and `check-links.mjs` lists fields
+without a label. `useSubmissionOptions` lives in its own file
+(`src/utils/useSubmissionOptions.ts`) so `FilmSubmission.utils.ts` stays free
+of React hooks; keep it that way, or the server can't import the form's rules.
+On `/submit-film` the search leans towards the form guide, so "what do I need
+to fill in?" is understood as this form.
+
+**Dates follow the site.** A session's dates, time (and, for its films, the
+venue) are only given to the bot once its status is "screening". Until then the
+bot sees "To be announced" / "Coming soon" / "Upcoming", exactly what the
+pages show. cms-hub can already hold draft dates for such a session; the bot
+must not reveal them (the `TBA session date` check tests this).
 
 **When cms-hub is down or slow.** The bot waits at most 6 seconds for it, then
 keeps answering:
@@ -233,6 +257,7 @@ The backend side is in cms-hub: `backend/models/chatQuestion.model.ts` and
 | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Change how the bot behaves or talks                               | Edit `RULES` in `lib/knowledge.ts`. Example replies there are the strongest way to set the tone. Run the checks afterwards (section 6).                                       |
 | Let the bot link to a new page                                    | Add it to `SITE_PAGES` in `lib/links.ts`. The bot is told about it, and the widget lets the link through. A page that isn't listed shows as plain text in the chat.           |
+| Rename or remove a page on the site                               | Update its path in `lib/links.ts` too, then run `node src/modules/chatbot/check-links.mjs`. It fails if the bot would link to a page that no longer exists.                   |
 | Teach it new content                                              | Add chunks in `staticChunks()` in `lib/knowledge.ts`: one short piece per fact or FAQ, each with a clear `title` (titles count three times in the search).                  |
 | Update the About answers                                          | The About page text is copied in `data/about-faqs.ts` (so the chatbot doesn't need changes to the About page). If someone edits the About page, copy the changed text here too. |
 | Fix "it didn't find the answer" when visitors use different words | Add the word to `SYNONYMS` in `lib/retrieval.ts`, e.g. `cost: ["fee", "price", "ticket"]`. Check the log's `retrieved` field to see what was picked.                      |
@@ -246,6 +271,20 @@ The backend side is in cms-hub: `backend/models/chatQuestion.model.ts` and
 
 ## 6. Checking it works
 
+**Links (no server, no AI, one second).** Run this whenever pages are renamed,
+moved or removed anywhere on the site:
+
+```
+node src/modules/chatbot/check-links.mjs
+```
+
+It compares the bot's links (`lib/links.ts`) with the real pages in `src/app`
+and fails with `MISSING /old-path` when one is gone. It also lists site pages
+the bot doesn't link to yet (a hint, not an error). It's a good candidate for a
+`prebuild` step in `package.json`, so a broken link stops the build.
+
+**Answers (needs the site running, about 19 AI calls):**
+
 With the site running:
 
 ```bash
@@ -253,11 +292,15 @@ node src/modules/chatbot/check.mjs                        # site on http://local
 node src/modules/chatbot/check.mjs http://localhost:3000  # any other address
 ```
 
-It asks 16 questions: normal ones, small talk, off-topic requests and attacks
-(asking for its instructions, role play, a faked earlier answer). It checks
-each answer with fixed rules: the right page is linked; no email address,
-phone number, outside link or canary word. It ends with `16/16 passed`. A run
-uses about 16 AI calls, so don't run it in a loop.
+It asks 21 questions: normal ones, live data (an unconfirmed session date,
+award winners, a nominee), the submission form, small talk, off-topic requests
+and attacks (asking for its instructions, role play, a faked earlier answer).
+It checks each answer with fixed rules: the right page is linked; no email
+address, phone number, outside link or canary word. It ends with
+`21/21 passed`. A run uses about 21 AI calls, so don't run it in a loop.
+Each case is sent as its own test visitor, so a run doesn't trip the
+per-visitor limit (20 AI questions per 10 minutes). The live-data cases match cms-hub's
+content in November 2026; update them if that content changes.
 
 Run it after changing the rules, the content or the models.
 

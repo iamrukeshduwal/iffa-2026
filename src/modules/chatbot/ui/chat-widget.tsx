@@ -11,8 +11,9 @@ import { isAllowedExternalLink, isSiteLink } from "@/modules/chatbot/lib/links";
 /**
  * The floating "Ask IFFA" chat. Talks to /api/chat and streams the answer in.
  *
- * The conversation is kept in sessionStorage so it survives moving between
- * pages, and is gone when the tab closes. Nothing is sent anywhere else.
+ * The conversation, whether the panel is open, and an unsent question are kept
+ * in sessionStorage, so they survive moving between pages (and a reload) and
+ * are gone when the tab closes. Nothing is sent anywhere else.
  */
 
 /**
@@ -39,6 +40,24 @@ type Message = {
 type Meta = { sig?: string; blocked?: boolean; qid?: string; qsig?: string; noInfo?: boolean };
 
 const STORAGE_KEY = "iffa-chat";
+const OPEN_KEY = "iffa-chat-open";
+const DRAFT_KEY = "iffa-chat-draft";
+/** Below this width the panel covers the page, so following a link closes it. */
+const NARROW_SCREEN = "(max-width: 639px)";
+
+const readSession = (key: string) => {
+  try {
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const writeSession = (key: string, value: string | null) => {
+  try {
+    if (value === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, value);
+  } catch {}
+};
 const GREETING =
   "Hi! I'm the IFFA Assistant. Ask me about the festival programme, submitting a film, the awards or the Talent Lab.";
 /** The server ends each answer with this character followed by JSON (Meta). */
@@ -129,20 +148,22 @@ function forServer(messages: Message[]): Pick<Message, "role" | "content" | "sig
 }
 
 /**
- * Renders the small markdown subset the bot uses: links, **bold** and "- " bullets.
+ * Renders the small markdown subset the bot uses: links, **bold**, *italics* and "- " bullets.
  * Only links the bot is allowed to use (lib/links.ts) become clickable, so a
  * made-up page or outside site shows as plain text instead of a broken link.
  */
 function renderInline(text: string, onNavigate: () => void): ReactNode[] {
   const parts: ReactNode[] = [];
-  const pattern = /\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*/g;
+  const pattern = /\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|\*([^*\s][^*\n]*?)\*/g;
   let last = 0;
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(text))) {
     if (match.index > last) parts.push(text.slice(last, match.index));
-    const [, label, href, bold] = match;
+    const [, label, href, bold, italic] = match;
     if (bold) {
       parts.push(<strong key={match.index}>{bold}</strong>);
+    } else if (italic) {
+      parts.push(<em key={match.index}>{italic}</em>);
     } else if (isSiteLink(href)) {
       parts.push(
         <Link key={match.index} href={href} onClick={onNavigate} className="text-yellow-400 underline underline-offset-2">
@@ -207,15 +228,28 @@ export function ChatWidget() {
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
+  // Reopen the panel and restore an unsent question after a page change or
+  // reload. Done after mounting (not in useState) so the server-rendered HTML,
+  // which never has the panel open, still matches.
   useEffect(() => {
-    try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-20)));
-    } catch {}
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after hydration, see above
+    if (readSession(OPEN_KEY) === "1") setOpen(true);
+    const draft = readSession(DRAFT_KEY);
+    if (draft) setInput(draft);
+  }, []);
+
+  useEffect(() => {
+    writeSession(STORAGE_KEY, JSON.stringify(messages.slice(-20)));
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [messages]);
 
+  useEffect(() => writeSession(DRAFT_KEY, input || null), [input]);
+
   useEffect(() => {
+    writeSession(OPEN_KEY, open ? "1" : null);
     if (!open) return;
+    // Opening shows the latest messages, not the top of the conversation.
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
     inputRef.current?.focus();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", onKey);
@@ -337,6 +371,14 @@ export function ChatWidget() {
   }
 
   const close = () => setOpen(false);
+  /**
+   * A link in the chat was followed. On a wide screen the panel sits beside
+   * the page, so it stays open and the conversation carries on; on a phone it
+   * covers the page, so it closes (and reopens with the same chat when tapped).
+   */
+  const onNavigate = () => {
+    if (window.matchMedia(NARROW_SCREEN).matches) close();
+  };
 
   return (
     <>
@@ -393,7 +435,7 @@ export function ChatWidget() {
                   )}
                 >
                   {m.content ? (
-                    m.role === "user" ? m.content : <MessageBody text={m.content} onNavigate={close} />
+                    m.role === "user" ? m.content : <MessageBody text={m.content} onNavigate={onNavigate} />
                   ) : (
                     <span className="inline-flex gap-1 py-1" aria-label="Typing">
                       {[0, 150, 300].map((d) => (
@@ -410,7 +452,7 @@ export function ChatWidget() {
                     <div className="mt-2 flex flex-wrap gap-2">
                       <Link
                         href="/contact"
-                        onClick={close}
+                        onClick={onNavigate}
                         className="rounded-full bg-yellow-400 px-3 py-1 font-medium text-black hover:bg-yellow-300"
                       >
                         Ask the team

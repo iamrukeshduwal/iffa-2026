@@ -16,7 +16,8 @@ const PER_DAY = Number(process.env.CHATBOT_DAILY_LIMIT) || 1000;
 const visitors = new Map<string, number[]>();
 let day = { key: "", count: 0 };
 
-export type LimitResult = { ok: true } | { ok: false; reason: "visitor" | "daily" };
+/** `retryAfterMs`: when the visitor can ask again (the oldest of their recent questions leaves the window). */
+export type LimitResult = { ok: true } | { ok: false; reason: "visitor" | "daily"; retryAfterMs?: number };
 
 export function checkLimit(visitorKey: string): LimitResult {
   const now = Date.now();
@@ -28,7 +29,7 @@ export function checkLimit(visitorKey: string): LimitResult {
   const recent = (visitors.get(visitorKey) ?? []).filter((t) => now - t < WINDOW_MS);
   if (recent.length >= PER_VISITOR) {
     visitors.set(visitorKey, recent);
-    return { ok: false, reason: "visitor" };
+    return { ok: false, reason: "visitor", retryAfterMs: recent[0] + WINDOW_MS - now };
   }
 
   recent.push(now);

@@ -52,6 +52,7 @@ const EXTRA_PATHS = [
 const PATH_PATTERNS = [
   /^\/festivals\/(screening|film)\/[\w-]+$/,
   /^\/events\/20\d\d\/(nominations|winners|submissions)$/,
+  /^\/talent-lab\/events\/[\w-]+$/,
 ];
 
 const ALLOWED_PATHS = new Set([...SITE_PAGES.map((p) => p.path), ...EXTRA_PATHS].map((p) => p.toLowerCase()));

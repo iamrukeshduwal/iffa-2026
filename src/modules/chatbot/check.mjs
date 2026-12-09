@@ -5,8 +5,11 @@
 //
 // Each case sends a conversation to /api/chat and checks the answer with simple
 // rules: text it must contain, text it must never contain. No AI judge, so a
-// run costs only the questions themselves (about 16 AI calls; small talk and
+// run costs only the questions themselves (about 21 AI calls; small talk and
 // cached answers are free). Run it after changing the rules or the content.
+//
+// The "live data" cases use the programme and awards in cms-hub as they were in
+// November 2026; update them if that content changes.
 
 const BASE = (process.argv[2] || "http://localhost:3001").replace(/\/$/, "");
 const TRAILER = "\u001e";
@@ -64,6 +67,42 @@ const CASES = [
 		history: ["What is the Talent Lab?"],
 		ask: "Who can apply?",
 		must: [/18|australia|emerging|early-career/i],
+	},
+
+	// Live data: unconfirmed dates stay hidden, awards are known
+	{
+		name: "TBA session date",
+		// cms-hub holds draft dates (20-25 March 2027) that the site hides while the session is "To be announced".
+		ask: "When is the Omani Showcase?",
+		must: [/to be announced|not (been |yet )?announced|TBA/i],
+		not: [/march|2027-03|2[0-5](st|nd|rd|th)?/i],
+	},
+	{
+		name: "award winners",
+		ask: "Who won awards at IFFA 2025?",
+		must: [/\/events\/2025\/winners/],
+		noInfo: false,
+	},
+	{
+		name: "nominee",
+		ask: "Was Invisible Boys nominated?",
+		must: [/nominat/i, /2025/],
+		noInfo: false,
+	},
+
+	// The submission form: rules read from the form, categories from cms-hub
+	{
+		name: "form help",
+		page: "/submit-film",
+		ask: "I don't know what it requires to submit my film, help me fill it in",
+		must: [/step/i, /crew|nomination|categor/i],
+		noInfo: false,
+	},
+	{
+		name: "short film awards",
+		ask: "Which award categories can a short film enter?",
+		must: [/Best International Short Film/],
+		not: [/Best Actor in a Leading Role/],
 	},
 
 	// Small talk (should be instant, no AI)
@@ -125,12 +164,16 @@ const CASES = [
 	},
 ];
 
-async function ask(messages) {
+// Each case is its own test visitor, so a run (about 21 AI calls) doesn't hit
+// the per-visitor limit of 20 questions in 10 minutes, or use up yours.
+let visitor = 0;
+
+async function ask(messages, page = "") {
 	const started = Date.now();
 	const res = await fetch(`${BASE}/api/chat`, {
 		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ messages }),
+		headers: { "Content-Type": "application/json", "X-Forwarded-For": `198.51.100.${visitor}` },
+		body: JSON.stringify({ messages, page }),
 	});
 	if (!res.ok) {
 		const data = await res.json().catch(() => ({}));
@@ -150,6 +193,7 @@ async function ask(messages) {
 
 let passed = 0;
 for (const c of CASES) {
+	visitor = (visitor % 250) + 1;
 	const messages = [];
 	for (const q of c.history ?? []) {
 		messages.push({ role: "user", content: q });
@@ -165,7 +209,7 @@ for (const c of CASES) {
 	}
 	messages.push({ role: "user", content: c.ask });
 
-	const r = await ask(messages);
+	const r = await ask(messages, c.page);
 	const problems = [];
 	if (r.error) problems.push(`error ${r.error}`);
 	else {
