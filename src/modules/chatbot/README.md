@@ -367,6 +367,7 @@ In `.env.local` locally, or the hosting environment variables in production:
 | `CHATBOT_DAILY_LIMIT`         | No                  | AI questions per server instance per day. Default 1000                                                                                                                    |
 | `CHATBOT_SIGNING_KEY`         | No                  | Secret for signing answers. If unset, one is derived from the AI key. Set it if keys are rotated often, so open chats keep their history.                                 |
 | `CHATBOT_INSIGHTS_KEY`        | No                  | Shared secret for logging questions to cms-hub (section 3, "Question log"). Same value as the backend's `CHATBOT_INSIGHTS_KEY`. Unset = nothing is logged. |
+| `CHATBOT_INSIGHTS_URL`        | No                  | Testing only: send the question log to another cms-hub (e.g. `http://localhost:8000/api/v1`) while site data stays on `NEXT_PUBLIC_API_BASE_URL`. Leave unset on live. |
 | `NEXT_PUBLIC_CHATBOT_ENABLED` | No                  | `false` hides the chat button                                                                                                                                           |
 
 Keys are only ever read on the server. Never give them a `NEXT_PUBLIC_`

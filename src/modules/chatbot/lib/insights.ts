@@ -9,8 +9,9 @@ import "server-only";
  *                     (GET /chatbot-templates/active, cached for 5 minutes)
  *
  * Needs CHATBOT_INSIGHTS_KEY (the same value as the backend's) and uses the
- * site's NEXT_PUBLIC_API_BASE_URL. Without the key nothing is sent, no fixed
- * answers are used, and the chat works exactly as before.
+ * site's NEXT_PUBLIC_API_BASE_URL (or CHATBOT_INSIGHTS_URL, to test against a
+ * local cms-hub while the rest of the site stays on live data). Without the key
+ * nothing is sent, no fixed answers are used, and the chat works exactly as before.
  *
  * Privacy: only the question, the answer, how it was answered and the page
  * path. No IP, no conversation, no visitor id. The backend also strips emails
@@ -26,7 +27,7 @@ const TEMPLATES_RETRY_MS = 60 * 1000; // after a failed load, try again in a min
 
 function backend(): { base: string; key: string } | null {
   const key = process.env.CHATBOT_INSIGHTS_KEY?.trim();
-  const base = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "");
+  const base = (process.env.CHATBOT_INSIGHTS_URL || process.env.NEXT_PUBLIC_API_BASE_URL)?.trim().replace(/\/$/, "");
   return key && base ? { base, key } : null;
 }
 
